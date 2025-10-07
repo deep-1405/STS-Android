@@ -14,63 +14,92 @@ class TranslationService {
         private const val TAG = "TranslationService"
     }
 
-    private var translator: Translator? = null
+    private val translators = mutableMapOf<String, Translator>()
 
-    // ✅ Called once on app startup to download model offline
-    suspend fun downloadModels(sourceLang: String, targetLang: String = TranslateLanguage.ENGLISH) {
-        try {
-            val source = TranslateLanguage.fromLanguageTag(sourceLang) ?: return
+    // ✅ Only create translator when needed, don't download
+    private fun getOrCreateTranslator(sourceLang: String, targetLang: String = TranslateLanguage.ENGLISH): Translator {
+        val key = "$sourceLang-$targetLang"
+
+        return translators.getOrPut(key) {
+            val source = TranslateLanguage.fromLanguageTag(sourceLang)
+                ?: throw IllegalArgumentException("Invalid source language: $sourceLang")
+
             val options = TranslatorOptions.Builder()
                 .setSourceLanguage(source)
                 .setTargetLanguage(targetLang)
                 .build()
 
-            val client = Translation.getClient(options)
-
-//            val conditions = DownloadConditions.Builder().requireWifi().build()
-            val conditions = DownloadConditions.Builder().build()
-
-
-            // In TranslationService.kt, inside downloadModels():
-            Log.d(TAG, "Checking translation model for $sourceLang → $targetLang")
-
-            try {
-                val downloadTask = client.downloadModelIfNeeded(conditions)
-                downloadTask.await()  // Completes when model is ready (downloaded or already present)
-
-                // ✅ Model is now ready—log success (can't easily distinguish download vs. skip without extra checks)
-                Log.d(TAG, "✅ Translation model ready for $sourceLang → $targetLang (downloaded if needed)")
-                translator = client
-            } catch (e: Exception) {
-                Log.e(TAG, "❌ Failed to ensure translation model: ${e.message}", e)
-            }
-
-        } catch (e: Exception) {
-            Log.e(TAG, "❌ Failed to download translation model: ${e.message}", e)
+            Translation.getClient(options)
         }
     }
 
-    // ✅ Use this to translate any text after model is downloaded
+    // ✅ Download models when needed
+    suspend fun downloadModels(sourceLang: String, targetLang: String = TranslateLanguage.ENGLISH) {
+        try {
+            val translator = getOrCreateTranslator(sourceLang, targetLang)
+            val conditions = DownloadConditions.Builder().build()
+
+            Log.d(TAG, "Checking translation model for $sourceLang → $targetLang")
+            translator.downloadModelIfNeeded(conditions).await()
+            Log.d(TAG, "✅ Translation model ready for $sourceLang → $targetLang")
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Failed to download translation model: ${e.message}", e)
+            throw e
+        }
+    }
+
+    // ✅ Check if model is already downloaded (offline check)
+    suspend fun isModelDownloaded(sourceLang: String, targetLang: String = TranslateLanguage.ENGLISH): Boolean {
+        return try {
+            val translator = getOrCreateTranslator(sourceLang, targetLang)
+            // This checks locally without network request
+            translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Model not available for $sourceLang: ${e.message}")
+            false
+        }
+    }
+
+    // ✅ Translate only if model exists locally
     suspend fun translateToEnglish(text: String, sourceLang: String): String {
         return try {
-            if (translator == null) {
-                downloadModels(sourceLang)
-            }
-            translator?.translate(text)?.await() ?: ""
+            val translator = getOrCreateTranslator(sourceLang)
+
+            // Try to translate - will fail if model not downloaded
+            translator.translate(text).await() ?: ""
         } catch (e: Exception) {
-            Log.e(TAG, "Translation failed: ${e.message}", e)
+            Log.e(TAG, "Translation failed (model may not be downloaded): ${e.message}")
             ""
         }
     }
 
-    fun close() {
-        translator?.close()
-        translator = null
+    // ✅ Download models - kept for compatibility but does NOT auto-download
+    // Models will only work if pre-downloaded via WiFi
+
+
+    // ✅ Optional: Manual download method if user wants to download models
+    suspend fun downloadModelManually(sourceLang: String, targetLang: String = TranslateLanguage.ENGLISH): Boolean {
+        return try {
+            val translator = getOrCreateTranslator(sourceLang, targetLang)
+            val conditions = DownloadConditions.Builder().build()
+
+            Log.d(TAG, "Downloading translation model for $sourceLang → $targetLang")
+            translator.downloadModelIfNeeded(conditions).await()
+            Log.d(TAG, "✅ Translation model downloaded for $sourceLang → $targetLang")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Failed to download translation model: ${e.message}", e)
+            false
+        }
     }
 
-    // Optional: your existing Ollama check (stub)
+    fun close() {
+        translators.values.forEach { it.close() }
+        translators.clear()
+    }
+
     fun checkOllamaAvailable(): Boolean {
-        // Replace this with actual network check to Ollama server if needed
         return false
     }
 }

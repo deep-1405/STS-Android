@@ -27,7 +27,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var languageSpinner: Spinner
     private lateinit var generateButton: Button
     private lateinit var playButton: Button
-    private lateinit var recordButton: Button  // New
+    private lateinit var recordButton: Button
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var detectedLanguageText: TextView
@@ -36,12 +36,12 @@ class MainActivity : AppCompatActivity() {
 
     // Services
     private lateinit var ttsService: TTSService
-    private lateinit var sttService: STTService  // New
+    private lateinit var sttService: STTService
     private lateinit var translationService: TranslationService
 
     // Audio
     private var currentAudioFile: File? = null
-    private val audioRecorder = AudioRecorder()  // New
+    private val audioRecorder = AudioRecorder()
 
     // State
     private var permissionsGranted = false
@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
 
         // Initialize services
         ttsService = TTSService(this)
-        sttService = STTService(this)  // New
+        sttService = STTService(this)
         translationService = TranslationService()
 
         checkAndRequestPermissions()
@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         languageSpinner = findViewById(R.id.languageSpinner)
         generateButton = findViewById(R.id.generateButton)
         playButton = findViewById(R.id.playButton)
-        recordButton = findViewById(R.id.recordButton)  // New
+        recordButton = findViewById(R.id.recordButton)
         statusText = findViewById(R.id.statusText)
         progressBar = findViewById(R.id.progressBar)
         detectedLanguageText = findViewById(R.id.detectedLanguageText)
@@ -82,7 +82,7 @@ class MainActivity : AppCompatActivity() {
         // Disable buttons until permissions are granted
         generateButton.isEnabled = false
         playButton.isEnabled = false
-        recordButton.isEnabled = false  // New
+        recordButton.isEnabled = false
         translateButton.isEnabled = false
     }
 
@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
             "fr" -> 2
             "zh" -> 3
             "ko" -> 4
-            else -> 0  // default to English if not in spinner
+            else -> 0
         }
     }
 
@@ -187,7 +187,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // New: Record button listener
         recordButton.setOnClickListener {
             if (permissionsGranted) {
                 toggleRecording()
@@ -262,7 +261,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // New: Toggle recording
     private fun toggleRecording() {
         if (audioRecorder.isRecording()) {
             stopRecordingAndTranscribe()
@@ -271,7 +269,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // New: Start recording
     private fun startRecording() {
         updateStatus("Recording... Tap again to stop")
         recordButton.text = "Stop Recording"
@@ -283,7 +280,6 @@ class MainActivity : AppCompatActivity() {
         audioRecorder.startRecording()
     }
 
-    // New: Stop recording and transcribe
     private fun stopRecordingAndTranscribe() {
         val audioData = audioRecorder.stopRecording()
 
@@ -303,7 +299,6 @@ class MainActivity : AppCompatActivity() {
                     val languageName = getLanguageName(result.language)
                     detectedLanguageText.text = "Detected: $languageName"
 
-                    // NEW: Update TTS spinner
                     val spinnerIndex = getSpinnerIndexForLanguage(result.language)
                     languageSpinner.setSelection(spinnerIndex)
 
@@ -432,24 +427,18 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
+                // ✅ Only translate if model exists locally
                 val translated = translationService.translateToEnglish(text, language)
 
                 if (translated.isNotEmpty() && translated != text) {
                     translatedText = translated
-
-                    // Show translation in a dialog or update UI
                     showTranslationDialog(text, translated)
-
                     updateStatus("Translation complete!")
-
-                    // Optionally generate English TTS for translation
-                    // You can add a checkbox to auto-generate
-
                 } else {
-                    updateStatus("Translation failed")
+                    updateStatus("Translation failed - model may not be downloaded")
                     Toast.makeText(
                         this@MainActivity,
-                        "Translation failed. Check if Ollama is running.",
+                        "Translation model not available. Download via WiFi first.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -458,7 +447,7 @@ class MainActivity : AppCompatActivity() {
                 updateStatus("Translation error: ${e.message}")
                 Toast.makeText(
                     this@MainActivity,
-                    "Translation error",
+                    "Translation error - model not available",
                     Toast.LENGTH_SHORT
                 ).show()
             } finally {
@@ -474,17 +463,14 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Translation")
             .setMessage("Original (${getSelectedLanguageCode()}):\n$original\n\nEnglish:\n$translated")
             .setPositiveButton("Use Translation") { _, _ ->
-                // Replace text with translation
                 inputText.setText(translated)
-                // Switch to English in spinner
-                languageSpinner.setSelection(0) // 0 = English
+                languageSpinner.setSelection(0)
                 Toast.makeText(this, "Switched to English", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Keep Original") { dialog, _ ->
                 dialog.dismiss()
             }
             .setNeutralButton("Generate Both") { _, _ ->
-                // Generate TTS for both languages
                 generateBothLanguages(original, translated)
             }
             .create()
@@ -500,7 +486,6 @@ class MainActivity : AppCompatActivity() {
             try {
                 val originalLang = getSelectedLanguageCode()
 
-                // Generate original language TTS
                 val outputDir = File(filesDir, "audio_output")
                 if (!outputDir.exists()) {
                     outputDir.mkdirs()
@@ -509,7 +494,6 @@ class MainActivity : AppCompatActivity() {
                 val originalFile = File(outputDir, "original_${System.currentTimeMillis()}.wav")
                 ttsService.generateSpeech(original, originalLang, originalFile)
 
-                // Generate English translation TTS
                 val translatedFile = File(outputDir, "translated_${System.currentTimeMillis()}.wav")
                 ttsService.generateSpeech(translated, "en", translatedFile)
 
@@ -589,5 +573,6 @@ class MainActivity : AppCompatActivity() {
         }
         ttsService.release()
         sttService.release()
+        translationService.close()
     }
 }
