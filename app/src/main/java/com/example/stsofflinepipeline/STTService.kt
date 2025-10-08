@@ -1,8 +1,7 @@
-package com.example.sts_offline_pipeline
+package com.example.stsofflinepipeline
 
 import android.content.Context
 import android.util.Log
-import com.example.stsofflinepipeline.Config
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

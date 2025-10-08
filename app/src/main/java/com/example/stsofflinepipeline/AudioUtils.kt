@@ -1,4 +1,4 @@
-package com.example.sts_offline_pipeline
+package com.example.stsofflinepipeline
 
 import android.media.AudioAttributes
 import android.media.AudioFormat

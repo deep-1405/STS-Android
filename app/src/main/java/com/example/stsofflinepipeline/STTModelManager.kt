@@ -1,8 +1,7 @@
-package com.example.sts_offline_pipeline
+package com.example.stsofflinepipeline
 
 import android.content.Context
 import android.util.Log
-import com.example.stsofflinepipeline.Config
 import com.k2fsa.sherpa.onnx.*
 import java.io.File
 import java.io.FileOutputStream

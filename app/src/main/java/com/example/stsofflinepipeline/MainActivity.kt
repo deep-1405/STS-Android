@@ -15,10 +15,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import android.util.Log
 import androidx.appcompat.app.AlertDialog
-import com.example.sts_offline_pipeline.AudioRecorder
 import com.example.sts_offline_pipeline.R
-import com.example.sts_offline_pipeline.STTService
-import com.example.sts_offline_pipeline.TTSService
 
 class MainActivity : AppCompatActivity() {
 
